@@ -256,6 +256,36 @@ kind == "span" AND parent_id == null
 (level == "ERROR" OR duration > 5s) AND resource.service.name != null
 ```
 
+## Product analytics (counting people)
+
+These operators count people instead of events, and replace `summarize`. Filters may come before them. A person is the `by` field. It defaults to `attributes.user.id`, or `attributes.session.id` when that is empty. Rows with no person are left out.
+
+| Operator | Draws | Syntax (options in this order, all optional unless shown) |
+|---|---|---|
+| `funnel` | funnel | `funnel [by <field>] [within 1d] [strict] [scope <field>] steps (<pred>, <pred>, …) [breakdown <field>]` |
+| `retention` | retention | `retention [by <field>] start (<pred>) return (<pred>) [period 1w] [count 8]` |
+| `paths` | sankey | `paths [by <field>] node <field> [from (<pred>)] [depth 5] [top 10]` |
+
+- `within`: every step must happen within this time of step 1. Ordering is loose by default, so unrelated events can come between steps. With `strict`, an out-of-order step ends the attempt.
+- `scope trace_id` or `scope attributes.session.id`: all steps must be in the same trace or session.
+- A funnel returns one row per step: `step`, `label`, `persons`, `p50_convert_ms`, `p95_duration_ms`, `error_rate`, `sample_trace_id`. It returns `breakdown` too when you break down.
+- Limits: at most 32 steps, `depth` 1–20, `top` 1–50, `count` 1–52.
+- Use a saved cohort in any query with `attributes.user.id in cohort("name")`.
+
+```
+# Signup funnel, per user, within a day
+funnel by attributes.user.id within 1d steps (attributes.url.path == "/pricing", attributes.url.path == "/signup", name == "POST /api/checkout")
+
+# Weekly retention of new signups
+retention by attributes.user.id start (name == "POST /api/signup") return (kind == "server") period 1w count 8
+
+# Where people go after the home page
+paths by attributes.user.id node attributes.url.path from (attributes.url.path == "/") depth 4
+
+# Daily active users (a plain trend)
+| summarize dcount(attributes.user.id) by bin(timestamp, 1d)
+```
+
 ## Important constraints
 
 - **Do not invent field names.** Only use fields from the schema. Use `monoscope schema` to discover available fields.

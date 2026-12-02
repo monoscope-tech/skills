@@ -124,6 +124,10 @@ Also inspect sampling and bounded BatchSpanProcessor queues. A migration/seeding
 
 Span kind should match the work: use CONSUMER for queued/database-polled items and INTERNAL for non-messaging startup/scheduled work where appropriate. Do not invent a broker solely to populate messaging attributes.
 
+### Identity for product analytics (recommended)
+
+Monoscope's funnels, retention and user flows count people from the same spans. Set the OTel semantic-convention attributes `user.id` (and `session.id` in browsers) once per request, in the auth middleware, as soon as the user is known. Put them on the server span and in baggage, so child spans and logs inherit them. Never set an email or other PII as `user.id`. Use the stable internal id. A tenant attribute (e.g. `tenant.id`) makes account-level analytics possible with `by attributes.tenant.id`.
+
 ## Step 4 — Local emit verification (collector with debug exporter)
 
 Run a local OTel collector, point the app at it, trigger spans, and inspect the collector stdout. Span-count greps are only the first check; parent/trace-ID assertions are mandatory. This catches disconnected instrumentation before production.
