@@ -1,0 +1,17 @@
+{
+  "name": "monoscope",
+  "displayName": "Monoscope",
+  "version": "0.1.0",
+  "description": "Search logs, traces and metrics, and triage issues, monitors and incidents in Monoscope. Sign in with OAuth; includes the Monoscope investigation and KQL skills.",
+  "author": {
+    "name": "Monoscope",
+    "email": "hello@monoscope.tech",
+    "url": "https://monoscopehq.com"
+  },
+  "homepage": "https://monoscopehq.com/docs/ai/mcp/",
+  "repository": "https://github.com/monoscope-tech/skills",
+  "license": "Apache-2.0",
+  "logo": "https://app.monoscope.tech/public/android-chrome-512x512.png",
+  "skills": "./skills/",
+  "mcpServers": "./mcp.json"
+}
