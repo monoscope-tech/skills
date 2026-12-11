@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "monoscope": {
+      "url": "https://api.monoscope.tech/api/v1/mcp"
+    }
+  }
+}

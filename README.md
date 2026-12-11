@@ -58,6 +58,10 @@ ln -s ~/.monoscope-skills/skills/* ~/.agents/skills/
 
 For Claude Code use `~/.claude/skills/` instead. Run `git -C ~/.monoscope-skills pull` to update.
 
+## MCP server
+
+The Claude Code, Cursor and Gemini CLI packages also register Monoscope's hosted MCP server, `https://api.monoscope.tech/api/v1/mcp`. The first tool call opens a browser to sign in to Monoscope and pick a project (OAuth); nothing else to configure. To add only the server: `claude mcp add --transport http monoscope https://api.monoscope.tech/api/v1/mcp`. See [the MCP docs](https://monoscopehq.com/docs/ai/mcp/).
+
 ## Prerequisites
 
 Install the `monoscope` CLI and authenticate:
