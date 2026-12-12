@@ -1,6 +1,6 @@
 # monoscope-skills
 
-Agent skills for the [Monoscope](https://monoscopehq.com) observability platform. They teach a coding agent to use the `monoscope` CLI to investigate production incidents, triage issues and alerts, write KQL queries, manage monitors and dashboards, and instrument apps with OpenTelemetry.
+Agent skills for the [Monoscope](https://monoscopehq.com) observability platform. They teach a coding agent to use Monoscope's hosted MCP server — or, when it isn't connected, the `monoscope` CLI — to investigate production incidents, triage issues and alerts, write KQL queries, manage monitors and dashboards, and instrument apps with OpenTelemetry.
 
 The skills follow the open [Agent Skills](https://agentskills.io) format (`skills/<name>/SKILL.md`), so the same files work in Claude Code, Codex, Gemini CLI, Pi, Cursor, OpenCode, and any other agent that reads `SKILL.md`.
 
@@ -62,9 +62,11 @@ For Claude Code use `~/.claude/skills/` instead. Run `git -C ~/.monoscope-skills
 
 The Claude Code, Cursor and Gemini CLI packages also register Monoscope's hosted MCP server, `https://api.monoscope.tech/api/v1/mcp`. The first tool call opens a browser to sign in to Monoscope and pick a project (OAuth); nothing else to configure. To add only the server: `claude mcp add --transport http monoscope https://api.monoscope.tech/api/v1/mcp`. See [the MCP docs](https://monoscopehq.com/docs/ai/mcp/).
 
+The skills use the MCP tools when they are available and fall back to the CLI otherwise.
+
 ## Prerequisites
 
-Install the `monoscope` CLI and authenticate:
+Either connect the MCP server above, or install the `monoscope` CLI and authenticate:
 
 ```bash
 curl -fsSL https://monoscopehq.com/install.sh | sh
@@ -95,7 +97,7 @@ Consult this whenever writing, reading, or debugging a KQL query.
 
 ### `investigate`
 
-Investigate production incidents using the `monoscope` CLI. Walks the agent through discovering active services, searching logs and traces, inspecting trace trees, watching live events, and checking metrics against SLO thresholds.
+Investigate production incidents through the MCP server or the `monoscope` CLI. Walks the agent through discovering active services, searching logs and traces, inspecting trace trees, watching live events, and checking metrics against SLO thresholds.
 
 **Example prompts:**
 - "Investigate the 500 errors in the payment service over the last hour"

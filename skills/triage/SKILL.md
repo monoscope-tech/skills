@@ -1,14 +1,51 @@
 ---
 name: triage
-description: Triage open issues, log patterns, and alert monitors using the monoscope CLI. Use when asked to do an on-call sweep, review alerts, acknowledge issues, silence noisy monitors, bulk-dismiss log patterns, or clear the alert queue. Requires MONOSCOPE_API_KEY and MONOSCOPE_PROJECT environment variables.
+description: Triage open issues, log patterns, and alert monitors in Monoscope. Use when asked to do an on-call sweep, review alerts, acknowledge issues, silence noisy monitors, bulk-dismiss log patterns, or clear the alert queue. Uses the hosted Monoscope MCP server (OAuth) when its tools are available, otherwise the `monoscope` CLI with MONOSCOPE_API_KEY and MONOSCOPE_PROJECT.
 allowed-tools: Bash
 ---
 
 # Monoscope: Triage
 
-Use the `monoscope` CLI to sweep open issues, noisy log patterns, and misfiring monitors — acknowledging, archiving, muting, or resolving as appropriate.
+Sweep open issues, noisy log patterns and misfiring monitors — acknowledging, archiving, muting or resolving as appropriate.
 
-## Prerequisites
+**Prefer the Monoscope MCP server** (`https://api.monoscope.tech/api/v1/mcp`). Sign-in is OAuth: the user picks one project on the consent page and every call runs with their role in that project — viewers are read-only, so write tools fail for them. Clients may prefix the tool names, e.g. `mcp__monoscope__list_issues` in Claude Code. If no Monoscope MCP tools are available, use the CLI section below. The investigate skill covers searching and diagnosis; this one covers the disposition.
+
+**Changes need confirmation.** Listing and reading are free. Before any ack, archive, merge, mute, resolve, toggle or bulk action (MCP or CLI), act only on what the user asked for: list exactly which issues, patterns or monitors will change and how, and get the user's confirmation before calling it.
+
+## With the MCP server
+
+Start with `whoami` to confirm which project you are acting on.
+
+### 1. Issues
+
+- `list_issues` `{status: "open", service: "payment-api", type: "runtime_exception", per_page: 100}` — returns `{items, total_count, page, per_page, has_more}`; `page` is 0-based. Check `has_more` before treating a page as the whole queue. `status` is `open` (default), `acknowledged`, `archived` or `all`.
+- `get_issue` `{issue_id}` — stack trace, sample request, recommended action, activity history. `analyze_issue` `{issue_id}` adds an LLM diagnosis (costs one LLM call).
+- `list_incidents` `{phase: "active"}` — what is firing now; each links an `issue_id`.
+- Act on one: `ack_issue` `{issue_id, duration_minutes: 120}` (omit the duration to stay acknowledged until it regresses), `archive_issue` `{issue_id}`. Undo with `unack_issue` / `unarchive_issue`.
+- Act on many: `bulk_issues` `{body: {action: "acknowledge", ids: [...]}}`. Actions: `acknowledge`, `unacknowledge`, `archive`, `unarchive`, `merge` (folds duplicates into the earliest-seen issue; pass `reason`, the shared root cause), `unmerge`. Returns `{succeeded, failed: [{id, error}]}` — report any failures.
+
+### 2. Log patterns
+
+- `list_log_patterns` `{per_page: 50}` — template, occurrence count, level, service, state. `get_log_pattern` `{pattern_id}` (numeric id) for a sample message.
+- `ack_log_pattern` `{pattern_id}`, or `bulk_log_patterns` `{body: {action: "acknowledge" | "ignore", ids: [1, 2, 3]}}`.
+
+### 3. Monitors
+
+- `list_monitors` (not paginated) shows query, thresholds, last triggered, muted and active state; `get_monitor` `{monitor_id}` for one.
+- `mute_monitor` `{monitor_id, duration_minutes: 30}` — keeps evaluating, silences notifications. Omitting `duration_minutes` mutes indefinitely, so always pass it. Undo with `unmute_monitor`.
+- `resolve_monitor` `{monitor_id}` — clears the current alert once the condition is gone.
+- `toggle_monitor_active` `{monitor_id}` — stops evaluation entirely (call again to reactivate).
+- `bulk_monitors` `{body: {action, ids, duration_minutes}}` — `mute`, `unmute`, `resolve`, `activate`, `deactivate`, `delete` (permanent; avoid during triage).
+
+### 4. Endpoints (optional)
+
+`list_endpoints` `{search: "/payments"}` and `get_endpoint` `{endpoint_id}` when triage involves endpoint-level anomalies.
+
+Before a bulk action, show the target ids with their titles and wait for the user's go-ahead. To create or edit monitors, use the manage skill. Annotating the timeline (`send-event`) is CLI only.
+
+## Without the MCP server: CLI
+
+### Setup
 
 ```bash
 export MONOSCOPE_API_KEY=<your-api-key>
@@ -25,7 +62,7 @@ Use `.data[]` in jq pipelines. Check `.pagination.has_more` before treating a
 page as the full queue; issues, endpoints, and log patterns accept `--page` and
 `--per-page`. A bulk action affects only the IDs supplied.
 
-### Output envelopes (memorise these)
+#### Output envelopes
 
 | Command | Shape |
 |---|---|
@@ -36,7 +73,8 @@ page as the full queue; issues, endpoints, and log patterns accept `--page` and
 For triage specifically the chain is **discover → list → bulk-act**:
 
 ```bash
-# Discover what services have open issues, then bulk-acknowledge the noisiest one.
+# Discover what services have open issues, then (once the user confirms the list)
+# bulk-acknowledge the noisiest one.
 SVC=$(monoscope facets resource.service.name --top 1 \
         | jq -r '.["resource.service.name"][0].value')
 
@@ -46,12 +84,7 @@ IDS=$(monoscope issues list --status open --service "$SVC" \
 monoscope issues bulk acknowledge --ids "$IDS"
 ```
 
-The `investigate` skill documents the full discovery → search → context → triage
-pipeline; this skill focuses on the triage half.
-
-## Instructions
-
-### 1. Review open issues
+#### 1. Review open issues
 
 ```bash
 # All open issues — uniform envelope: {data: [...], pagination: {...}}
@@ -81,7 +114,7 @@ monoscope issues bulk acknowledge --ids id1,id2,id3
 monoscope issues bulk archive --ids id4,id5
 ```
 
-### 2. Review log patterns
+#### 2. Review log patterns
 
 Log patterns are automatically extracted recurring patterns in your logs. Noisy or expected patterns should be acknowledged or ignored:
 
@@ -100,7 +133,7 @@ monoscope log-patterns bulk ack --ids 1,2,3
 monoscope log-patterns bulk ignore --ids 4,5,6
 ```
 
-### 3. Review monitors and alerts
+#### 3. Review monitors and alerts
 
 ```bash
 # See all monitors and their current state
@@ -143,7 +176,7 @@ monoscope monitors bulk resolve --ids id1,id2,id3
 monoscope monitors bulk deactivate --ids id4,id5
 ```
 
-### 4. Review API endpoints (optional)
+#### 4. Review API endpoints (optional)
 
 If triage involves endpoint-level anomalies:
 
@@ -152,7 +185,7 @@ monoscope endpoints list --search '/payments' | jq '.data[]'
 monoscope endpoints get <endpoint-id>
 ```
 
-### 5. Verify before mutating in bulk
+#### 5. Verify before mutating in bulk
 
 Before changing lots of issues at once, verify the IDs by piping through `jq`.
 Prefer `--first`/`--id-only` on `events search` when chaining lookups:
@@ -162,7 +195,7 @@ Prefer `--first`/`--id-only` on `events search` when chaining lookups:
 monoscope issues list --status open --service legacy-billing \
   | jq -r '.data[] | "\(.id)\t\(.title)"'
 
-# Then bulk-acknowledge
+# Then, after the user confirms, bulk-acknowledge
 IDS=$(monoscope issues list --status open --service legacy-billing | jq -r '.data[].id' | paste -sd, -)
 monoscope issues bulk acknowledge --ids "$IDS"
 ```
@@ -170,9 +203,9 @@ monoscope issues bulk acknowledge --ids "$IDS"
 `--debug` (or `MONOSCOPE_DEBUG=1`) prints the outgoing request URL — use it when
 the result of a bulk action is surprising.
 
-### 6. Mark mitigations on the timeline
+#### 6. Mark mitigations on the timeline
 
-`send-event` writes a real event into the project — use it to annotate what
+`send-event` writes a real event into the project — when the user wants it, use it to annotate what
 you actioned, so the incident timeline shows the mitigation next to the
 symptoms:
 
@@ -197,7 +230,7 @@ After triage, produce a structured summary:
 
 - **Acknowledge** issues you're actively working; **archive** those that are resolved or noise
 - **Ignore** log patterns that are expected background noise (health checks, periodic jobs); **ack** known issues being tracked
-- Only **mute** a monitor with a time limit (`--for N`) — never silence indefinitely without a reason
+- Only **mute** a monitor with a time limit (`duration_minutes`, or `--for N` on the CLI) — never silence indefinitely without a reason
 - **Resolve** a monitor only when you've confirmed the underlying condition is gone
-- Use bulk operations freely for clear-cut cases; single operations for anything ambiguous
+- Bulk operations suit clear-cut cases once the user has confirmed the list; use single operations for anything ambiguous
 - Always produce a triage summary so the team knows what was actioned
