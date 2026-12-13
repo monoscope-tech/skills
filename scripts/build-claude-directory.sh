@@ -7,7 +7,14 @@ out=${1:?usage: build-claude-directory.sh <out-dir>}
 rm -rf "$out" && mkdir -p "$out/.claude-plugin" "$out/skills"
 cp LICENSE README.md "$out/"
 cp .claude-plugin/icon.png "$out/.claude-plugin/"
-jq '. + {mcpServers: {monoscope: {type: "http", url: "https://api.monoscope.tech/api/v1/mcp"}}}' \
+jq '. + {
+    displayName: "Monoscope",
+    description: "Observability that autofixes and autoimproves your systems. Investigate incidents, triage alerts, write KQL and instrument apps with OpenTelemetry, from your logs, traces and metrics in Monoscope.",
+    documentationUrl: "https://monoscopehq.com/docs/ai/mcp/",
+    supportUrl: "https://github.com/monoscope-tech/skills/issues",
+    termsOfServiceUrl: "https://monoscopehq.com/terms-and-conditions/",
+    mcpServers: {monoscope: {type: "http", url: "https://api.monoscope.tech/api/v1/mcp"}}
+  }' \
   .claude-plugin/plugin.json > "$out/.claude-plugin/plugin.json"
 for f in skills/*/SKILL.md; do
   mkdir -p "$out/$(dirname "$f")"
