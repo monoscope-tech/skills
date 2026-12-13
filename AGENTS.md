@@ -1,6 +1,6 @@
 # Monoscope Skills
 
-This repo provides agent skills (Agent Skills `SKILL.md` format, packaged for Claude Code, Codex, Gemini CLI, and Pi — see README for install) for working with the Monoscope observability platform via the `monoscope` CLI.
+This repo provides agent skills (Agent Skills `SKILL.md` format, packaged for Claude Code, Codex, Gemini CLI, and Pi — see README for install) for working with the Monoscope observability platform via its hosted MCP server (`https://api.monoscope.tech/api/v1/mcp`, OAuth) or, as a fallback, the `monoscope` CLI.
 
 ## Available Skills
 
@@ -48,7 +48,7 @@ Key Monoscope-specific details this skill knows:
 
 ## Prerequisites
 
-All skills require:
+With the MCP server connected nothing else is needed. The CLI fallback requires:
 
 ```bash
 export MONOSCOPE_API_KEY=<your-api-key>

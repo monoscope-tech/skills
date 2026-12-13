@@ -1,14 +1,44 @@
 ---
 name: investigate
-description: Investigate production incidents and debug issues using the monoscope CLI. Use when asked to look into an error, find logs, search traces, check metrics, debug a service, investigate an anomaly, or understand what happened during an incident. Requires MONOSCOPE_API_KEY and MONOSCOPE_PROJECT environment variables. For KQL query syntax, see the kql-reference skill.
+description: Investigate production incidents and debug issues in Monoscope. Use when asked to look into an error, find logs, search traces, check metrics, debug a service, investigate an anomaly, or understand what happened during an incident. Uses the hosted Monoscope MCP server (OAuth) when its tools are available, otherwise the `monoscope` CLI with MONOSCOPE_API_KEY and MONOSCOPE_PROJECT. For KQL query syntax, see the kql-reference skill.
 allowed-tools: Bash
 ---
 
 # Monoscope: Investigate
 
-Use the `monoscope` CLI to investigate production issues — searching logs, inspecting traces, checking metrics, and correlating events across services.
+Search logs, inspect traces, check metrics and correlate events across services.
 
-## Prerequisites
+**Prefer the Monoscope MCP server** (`https://api.monoscope.tech/api/v1/mcp`). Sign-in is OAuth: the user picks one project on the consent page and every call runs with their role in that project (viewers are read-only). Clients may prefix the tool names, e.g. `mcp__monoscope__list_events` in Claude Code. If no Monoscope MCP tools are available, use the CLI section below.
+
+**This skill is read-only.** Do not acknowledge issues, change monitors or create share links unless the user explicitly asks; then say exactly what will change (or become public) and get their confirmation first.
+
+## With the MCP server
+
+Every query argument is KQL (see kql-reference). Time windows are `since` (`15m`, `1h`, `24h`, `7d`; default `1h`) or absolute ISO-8601 `from`/`to` — never filter on timestamp inside the KQL.
+
+1. **Confirm the project**: `whoami` returns the project id, title and host.
+2. **Orient**:
+   - `find_error_patterns` `{limit: 10}` — top log patterns by current-hour count; the quickest "what is blowing up right now".
+   - `list_facets` `{field: "resource.service.name", since: "24h"}` — services and other filter values that actually exist (`{field: [{value, count}]}`). Omit `field` for all faceted fields.
+   - `get_schema` — every queryable field with type and examples. Do not invent field names.
+   - Not sure how to phrase the filter? `search_events_nl` `{input: "failed payments in the last hour for checkout"}` returns a suggested KQL query and time range; run it with `search_events`.
+3. **Search**: `list_events` `{query: "level == \"ERROR\"", service: "checkout-api", since: "1h", limit: 50}`. Returns `{cols, logsData, hasMore, traces}`: `cols` names the columns of each `logsData` row; `traces` holds the span trees. Add `include_attributes: true` for full attribute maps, `environment` to scope a deployment. Use `search_events` (same arguments in a `body` object) when the KQL is long.
+4. **Inspect one event**: `get_event_context` `{event_id, timestamp}` — both from the same row's `id` and `timestamp` columns; the timestamp must be exact.
+5. **Follow a trace**: there is no get-trace tool. Use `list_events` `{query: "context.trace_id == \"<trace-id>\""}` (the `traces` field holds the span tree), or `with_children: true` on a query that matches a span to get its descendants.
+6. **Temporal context**: run `list_events` over a narrow absolute window (`from`/`to` a few minutes either side of the event), without a service filter to see what else broke.
+7. **Metrics**: KQL with `summarize`.
+   - Over logs/spans: `query_metrics` `{query: "level == \"ERROR\" | summarize count() by bin_auto(timestamp)", source: "spans", since: "2h"}`.
+   - A single number (e.g. an SLO check): an ungrouped `summarize` with `data_type: "float"`.
+   - OTel metrics: `list_metrics` `{search: "http.server"}` for exact names and types, then `query_metrics` `{query: "metrics | where metric_name == \"http.server.requests\" | summarize rate(value) by bin_auto(timestamp)"}`. Counters: `rate`/`increase`; gauges: `last`.
+8. **Dashboards**: `list_dashboards`, then `get_dashboard_data` `{dashboard_id, since: "6h"}` runs every widget server-side and returns per-widget `value`, `rows` and `error`. Narrow with `widget` (id or slugified title) or `tab`. Report widgets that error or come back empty.
+9. **Related issues and incidents**: `list_issues` `{status: "open", service: "checkout-api"}` (paginated: `{items, total_count, page, per_page, has_more}`, `page` is 0-based); `get_issue` for the stack trace and sample request; `analyze_issue` for an LLM diagnosis (costs one LLM call); `list_incidents` `{phase: "active"}` / `get_incident`. Acknowledging is covered by the triage skill.
+10. **Share the evidence (only when the user asks)**: `create_share_link` `{body: {event_id, event_created_at, event_type: "log" | "span" | "request"}}` — id and timestamp from a `list_events` row. It makes that event publicly readable by anyone with the URL for 48 hours, so name the event and confirm before calling. Returns `{id, url}`.
+
+No MCP equivalent: live tail, terminal charts, `--assert` exit codes. Use the CLI for those.
+
+## Without the MCP server: CLI
+
+### Setup
 
 ```bash
 export MONOSCOPE_API_KEY=<your-api-key>
@@ -24,10 +54,10 @@ Output format is auto-detected from stdout: TTY → table, pipe/redirect → JSO
 so invocations from this skill already get JSON. Force a format with the global
 `--json`, `--yaml`, or `--table` flags (precedence `--json` > `--yaml` > `--table`).
 
-## The full pipeline (TL;DR)
+### The full pipeline (TL;DR)
 
 Search and resource commands emit stable JSON envelopes, so you can chain discovery →
-search → triage without manual munging. Follow this shape unless the user's
+search → context without manual munging. Follow this shape unless the user's
 question requires a different ordering:
 
 ```bash
@@ -48,13 +78,11 @@ monoscope events context --window 5m --summary \
   --at "$(monoscope events get "$ID" | jq -r '.events[0].timestamp')" \
   | jq '.traces | sort_by(-.error_count) | .[0:3]'
 
-# 4. Triage. Acknowledge open issues you've now formed a hypothesis about.
-monoscope issues list --service "$SVC" --status open \
-  | jq -r '.data[].id' | head -3 \
-  | xargs -I {} monoscope issues ack {}
+# 4. Related issues (acknowledging them is the triage skill's job).
+monoscope issues list --service "$SVC" --status open | jq -r '.data[] | [.id, .title] | @tsv'
 ```
 
-### Output envelopes (memorise these)
+#### Output envelopes
 
 | Command | Shape |
 |---|---|
@@ -67,9 +95,7 @@ monoscope issues list --service "$SVC" --status open \
 Use `.events[]` for event-shaped responses and `.data[]` for resource lists —
 **not** `.items[]` (legacy shape; the CLI normalises it to `.data`).
 
-## Instructions
-
-### 1. Orient — discover active services and schema
+#### 1. Orient — discover active services and schema
 
 Before searching, understand what's running and what fields are available:
 
@@ -100,7 +126,7 @@ Use `facets` *before* writing a KQL query — it tells you which equality
 checks will actually match data. If `severity.text` only ever has `"INFO"`
 and `"ERROR"` in this project, don't waste a query on `=="DEBUG"`.
 
-### 2. Search logs
+#### 2. Search logs
 
 Use a positive `--limit`; zero and negative values are rejected.
 
@@ -138,7 +164,7 @@ ID=$(monoscope logs search 'severity.text=="error"' --since 30m --first --id-onl
 monoscope events get "$ID"
 ```
 
-### 3. Inspect a specific trace
+#### 3. Inspect a specific trace
 
 If you have a trace ID or event ID from a log entry:
 
@@ -160,7 +186,7 @@ monoscope traces get <trace-id> --tree \
   | sort -rn | head -5
 ```
 
-### 4. Get temporal context
+#### 4. Get temporal context
 
 Understand what was happening around a specific moment:
 
@@ -177,7 +203,7 @@ monoscope events context --at 2026-04-15T10:34:22Z --window 10m --summary \
   | jq '.traces | sort_by(-.error_count) | .[0:5]'
 ```
 
-### 5. Live tail (if the issue is ongoing)
+#### 5. Live tail (if the issue is ongoing)
 
 ```bash
 # Follow a service
@@ -200,7 +226,7 @@ monoscope logs tail --format logfmt
 `timeout 60 monoscope logs tail ...` — or you will hang the session. For a
 one-shot look at recent activity prefer `logs search --since 5m`.
 
-### 6. Check metrics
+#### 6. Check metrics
 
 The expression is the same KQL dialect as search (see kql-reference) — a
 filter piped into `summarize`. A summarize **without** a `by` clause returns a
@@ -229,7 +255,7 @@ monoscope chart 'metrics | where metric_name == "process.memory.usage" | summari
 For counters use `rate(value)`/`increase(value)` — never `sum(value)` or
 `range(value)`, which read running totals (see kql-reference).
 
-### 6b. Read a dashboard
+#### 6b. Read a dashboard
 
 A project's dashboards already encode what its owners consider worth watching,
 which is usually a better starting point than inventing queries:
@@ -254,7 +280,7 @@ monoscope dashboards render <id> --widget p95-latency --since 24h --var service=
 
 Use `--tab <slug>` for multi-tab dashboards; `.tabs` in the JSON lists them.
 
-### 7. Check for related issues
+#### 7. Check for related issues
 
 The CLI normalises every list response to `{data: [...], pagination: {...}}`,
 so use `.data[]` (not `.items[]`) when piping to jq:
@@ -271,7 +297,7 @@ monoscope issues list --status open | jq '.pagination'
 monoscope issues get <issue-id>
 ```
 
-### 8. Inspect outgoing requests when debugging
+#### 8. Inspect outgoing requests when debugging
 
 `--debug` (or `MONOSCOPE_DEBUG=1`) prints every outgoing request to stderr — useful
 when a 4xx surprises you:
@@ -284,10 +310,10 @@ Server-side validation errors (KQL parse errors, bad params) are surfaced
 verbatim from the response body — including line/column markers — so a 400
 will tell you what to fix.
 
-### 9. Share the smoking gun
+#### 9. Share the smoking gun (only when the user asks)
 
-When you've identified the key event, mint a 48h share link so a teammate can
-open it without an account — include it in your summary:
+A share link makes the event publicly viewable for 48 hours without an account,
+so create one only on request, after confirming which event:
 
 ```bash
 TS=$(monoscope events get "$ID" | jq -r '.events[0].timestamp')
@@ -304,15 +330,13 @@ After investigation, produce a structured summary:
 3. **Metrics state** — error rate, latency, any SLO breaches
 4. **Likely cause** — hypothesis based on evidence
 5. **Recommended action** — fix, escalate, or monitor
-6. **Share link** — a `share-link create` URL for the key event, so humans can
-   verify the evidence in one click
+6. **Key event** — its id and timestamp; offer a share link (`create_share_link` /
+   `share-link create`) rather than creating one unasked
 
 ## Guidelines
 
-- Always start with a time-bounded search (`--since`) rather than open-ended queries
-- Use `monoscope schema` to find the right field names before constructing KQL filters
-- Use `--json | jq` when you need to extract specific fields for further processing (piped output is already JSON)
-- When a trace ID appears in logs, always follow up with `--tree` to see the full span hierarchy
-- If the issue is ongoing, `events tail` gives a live view; use `--grep` to reduce noise
+- Always time-bound searches (`since`, or `--since` on the CLI) rather than open-ended queries
+- Find field names with `get_schema` / `monoscope schema` and values with `list_facets` / `monoscope facets` before writing KQL
+- When a trace ID appears in logs, pull the whole trace (`context.trace_id` query, or `traces get --tree`)
+- If the issue is ongoing, `monoscope logs tail` gives a live view (CLI only); use `--grep` to reduce noise
 - Check metrics alongside logs — a spike in error rate often pinpoints the blast radius
-- Output is a table on a TTY and JSON when piped; use `--json` to force JSON regardless

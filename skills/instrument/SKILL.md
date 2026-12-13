@@ -43,7 +43,7 @@ Mark each todo complete as it finishes — never batch. If a surface genuinely d
 
 ## Prerequisites
 
-Monoscope account, project created, API key copied from **API Keys** in the dashboard. The API key travels via `OTEL_RESOURCE_ATTRIBUTES="x-api-key=…"`, **not** an HTTP header. OTLP endpoint: `https://otel.monoscopehq.com` (port 443, gRPC or HTTP/protobuf).
+Monoscope account, project created, API key copied from **API Keys** in the dashboard — or, when the Monoscope MCP server is connected, fetched with `get_ingestion_key` (returns `{key}`, preferring an ingest-only key; needs an admin or editor OAuth session, API-key callers are refused). The API key travels via `OTEL_RESOURCE_ATTRIBUTES="x-api-key=…"`, **not** an HTTP header. OTLP endpoint: `https://otel.monoscopehq.com` (port 443, gRPC or HTTP/protobuf).
 
 ## Step 1 — Detect the stack
 
@@ -262,7 +262,7 @@ The server may normalize legacy `db.system`/`db.statement` to `attributes.db.sys
 
 Print a final summary. If anything is `✗`, name the likely cause (auth filter dropping requests, sampling, redaction stripping `http.route`, API key wrong, network egress blocked) and stop. Don't claim success when assertions fail.
 
-**No app code yet?** Smoke-test the pipeline alone with the CLI's built-in `telemetrygen` (the OTLP endpoint is derived from the configured API URL / `MONOSCOPE_API_URL`):
+**No app code yet?** With the user's OK (it writes synthetic traces into their project), smoke-test the pipeline alone with the CLI's built-in `telemetrygen` (the OTLP endpoint is derived from the configured API URL / `MONOSCOPE_API_URL`):
 
 ```bash
 monoscope telemetrygen --kind trace --rate 5 --count 25 --service smoke-test

@@ -1,12 +1,14 @@
 ---
 name: kql-reference
-description: Reference for Monoscope's KQL (Kusto Query Language) dialect used in log and trace search queries. Use when writing, explaining, or debugging KQL queries in monoscope — including the monoscope CLI search commands, the Log Explorer UI, and AI query generation. Covers operators, aggregations, time binning, string functions, and visualization types.
+description: Reference for Monoscope's KQL (Kusto Query Language) dialect used in log and trace search queries. Use when writing, explaining, or debugging KQL queries in monoscope — including the `query` argument of Monoscope MCP tools (list_events, search_events, query_metrics, create_monitor), the monoscope CLI search commands, the Log Explorer UI, and AI query generation. Covers operators, aggregations, time binning, string functions, and visualization types.
 allowed-tools: Bash
 ---
 
 # Monoscope KQL Reference
 
-Monoscope uses a KQL (Kusto Query Language) dialect for filtering and aggregating logs, traces, and spans. This is the same syntax used by `monoscope logs search`, `monoscope events search`, `monoscope traces search`, and the Log Explorer UI.
+Monoscope uses a KQL (Kusto Query Language) dialect for filtering and aggregating logs, traces, and spans. This is the same syntax used by the Log Explorer UI, `monoscope logs search` / `events search` / `traces search`, and the `query` argument of the Monoscope MCP tools: `list_events`, `search_events`, `query_metrics`, `create_monitor` / `apply_monitor`, and widget queries in `apply_dashboard` / `upsert_dashboard_widget`.
+
+With the MCP server connected, `get_schema` lists every queryable field (type, description, examples) and `list_facets` the most frequent values of faceted fields; `search_events_nl` turns a plain-English description into a suggested KQL query (run it with `search_events`).
 
 ## Operators
 
@@ -211,7 +213,7 @@ request_body.items[*].id
 | `attributes.session.id` | string | Session ID |
 | `severity.text` | string | `TRACE` `DEBUG` `INFO` `WARN` `ERROR` `FATAL` |
 
-Use `monoscope schema` to discover the full field list for your project.
+Use `get_schema` (MCP) or `monoscope schema` to discover the full field list for your project.
 
 ## Example queries
 
@@ -258,20 +260,20 @@ kind == "span" AND parent_id == null
 
 ## Important constraints
 
-- **Do not invent field names.** Only use fields from the schema. Use `monoscope schema` to discover available fields.
-- **Do not filter by timestamp in KQL.** Time range is controlled separately via `--since`, `--from`, `--to` flags on the CLI, or the time picker in the UI.
+- **Do not invent field names.** Only use fields from the schema. Use `get_schema` / `monoscope schema` to discover available fields.
+- **Do not filter by timestamp in KQL.** Time range is controlled separately: the `since` / `from` / `to` arguments of the MCP tools, the `--since` / `--from` / `--to` CLI flags, or the time picker in the UI.
 - **`has` and `contains` both match substrings**, case-insensitively: `has "error"` matches `"errors"`.
 - **Free text is a quoted string on its own** (`"deadlock"`): it searches `body`, `status_message` and `name`. Adjacent quoted terms are ANDed, and a multi-word string (`"hello world"`) also matches `hello-world`. An unquoted word is a field name. Span errors such as database deadlocks are in `status_message`, so `body has` alone misses them.
 - **Duration fields** (`duration`) compare in nanoseconds but accept human-readable suffixes (`1s`, `200ms`).
 
 ## Metrics queries
 
-`monoscope metrics query EXPRESSION` and `metrics chart EXPRESSION` accept
+`query_metrics` (MCP), `monoscope metrics query EXPRESSION` and `metrics chart EXPRESSION` accept
 **this same KQL dialect** — a filter piped into `summarize`. There is no
 separate metrics language and no predefined metric names like `error_rate`.
 
 - `summarize` with **no** `by` clause → a single scalar; this is the shape
-  `--assert` evaluates (`--assert "> 0"`, exit code gates CI).
+  `--assert` evaluates (`--assert "> 0"`, exit code gates CI) and what `query_metrics` returns with `data_type: "float"`.
 - `summarize ... by bin_auto(timestamp)` → a timeseries (what `chart` plots).
 - `summarize ... by <field>` → a per-category distribution.
 - `by bin_auto(timestamp), a, b` → one series per (a, b) combination, labelled `a / b`.
