@@ -1,4 +1,22 @@
 {
   "name": "monoscope-skills",
-  "description": "Monoscope observability skills for incident investigation, issue triage, and resource management"
+  "description": "Monoscope observability skills for incident investigation, issue triage, and resource management",
+  "version": "0.2.0",
+  "author": {
+    "name": "Monoscope",
+    "email": "hello@monoscope.tech",
+    "url": "https://monoscopehq.com"
+  },
+  "homepage": "https://monoscopehq.com/docs/ai/",
+  "repository": "https://github.com/monoscope-tech/skills",
+  "license": "Apache-2.0",
+  "privacyPolicyUrl": "https://monoscopehq.com/privacy-policy/",
+  "keywords": [
+    "observability",
+    "opentelemetry",
+    "incident-response",
+    "sre",
+    "logs",
+    "traces"
+  ]
 }
