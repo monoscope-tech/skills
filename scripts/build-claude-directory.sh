@@ -5,7 +5,7 @@
 set -euo pipefail
 out=${1:?usage: build-claude-directory.sh <out-dir>}
 rm -rf "$out" && mkdir -p "$out/.claude-plugin" "$out/skills"
-cp LICENSE README.md "$out/"
+cp LICENSE "$out/" && cp directory/README.md "$out/README.md"
 cp .claude-plugin/icon.png "$out/.claude-plugin/"
 jq '. + {
     displayName: "Monoscope",
