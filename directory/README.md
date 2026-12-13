@@ -22,7 +22,10 @@ calls them only when you ask:
 - **Publish**: `create_share_link` makes one log, span or request publicly readable by anyone with the
   link for 48 hours.
 
-None of the tools send messages, make payments or delete stored telemetry.
+- **Send**: monitors you create or edit send alert notifications to the email addresses, Slack and
+  Discord channels, phone numbers and PagerDuty services configured on them or on a team.
+
+No tool makes payments or deletes stored logs, traces or metrics.
 
 ## Another model writes some answers
 
