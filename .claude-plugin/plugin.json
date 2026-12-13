@@ -1,0 +1,32 @@
+{
+  "name": "monoscope-skills",
+  "description": "Observability that autofixes and autoimproves your systems. Investigate incidents, triage alerts, write KQL and instrument apps with OpenTelemetry, from your logs, traces and metrics in Monoscope.",
+  "version": "0.2.0",
+  "author": {
+    "name": "Monoscope",
+    "email": "hello@monoscope.tech",
+    "url": "https://monoscopehq.com"
+  },
+  "homepage": "https://monoscopehq.com/docs/ai/",
+  "repository": "https://github.com/monoscope-tech/skills",
+  "license": "Apache-2.0",
+  "privacyPolicyUrl": "https://monoscopehq.com/privacy-policy/",
+  "keywords": [
+    "observability",
+    "opentelemetry",
+    "incident-response",
+    "sre",
+    "logs",
+    "traces"
+  ],
+  "displayName": "Monoscope",
+  "documentationUrl": "https://monoscopehq.com/docs/ai/mcp/",
+  "supportUrl": "https://github.com/monoscope-tech/skills/issues",
+  "termsOfServiceUrl": "https://monoscopehq.com/terms-and-conditions/",
+  "mcpServers": {
+    "monoscope": {
+      "type": "http",
+      "url": "https://api.monoscope.tech/api/v1/mcp"
+    }
+  }
+}
