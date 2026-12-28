@@ -6,11 +6,13 @@ allowed-tools: Bash, Read, Write, Edit
 
 # Monoscope: Manage monitors & dashboards as code
 
-**Prefer the Monoscope MCP server** (`https://api.monoscope.tech/api/v1/mcp`). Sign-in is OAuth: the user picks one project on the consent page and every call runs with their role in that project — viewers are read-only, so these write tools fail for them. Clients may prefix the tool names, e.g. `mcp__monoscope__apply_monitor` in Claude Code. If no Monoscope MCP tools are available, use the CLI section below.
+**Prefer the Monoscope MCP server** (`https://api.monoscope.tech/api/v1/mcp`). Sign-in is OAuth: the user picks one project, or all of them, on the consent page and every call runs with their role in that project — viewers are read-only, so these write tools fail for them. Clients may prefix the tool names, e.g. `mcp__monoscope__apply_monitor` in Claude Code. If no Monoscope MCP tools are available, use the CLI section below.
 
 **Changes need confirmation.** Reading and exporting are free. Before any create, apply, update, patch or delete (MCP or CLI), show the user the exact definition or diff you will send and which resource it affects, and get their confirmation. Make only the changes they asked for.
 
 Both resources follow the same as-code loop: export the applyable document, edit it, apply it. Apply is an upsert — **monitors key on `title`, dashboards on `file_path`** — so re-applying updates the same resource, and changing the key creates a new one.
+
+**Several projects.** If the tools include `list_projects`, every other tool requires `project` (a name or id): pass the one the user means, and ask if it is unclear. If the project is not listed, it may belong to another of their accounts: call `add_account` only when they agree, and give them the url and code it returns. With the CLI, use `-p <name>`; `monoscope projects list` shows them all.
 
 ## With the MCP server
 
@@ -39,7 +41,7 @@ If the user wants the definitions in their repo, write the exported documents as
 
 ```bash
 export MONOSCOPE_API_KEY=<your-api-key>
-export MONOSCOPE_PROJECT=<your-project-uuid>
+export MONOSCOPE_PROJECT=<project-name-or-uuid>
 ```
 
 YAML is the user-facing format (JSON is accepted):

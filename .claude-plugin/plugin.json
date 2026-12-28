@@ -1,7 +1,7 @@
 {
   "name": "monoscope-skills",
   "description": "Monoscope observability skills for incident investigation, issue triage, and resource management",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "author": {
     "name": "Monoscope",
     "email": "hello@monoscope.tech",
