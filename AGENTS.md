@@ -52,14 +52,14 @@ With the MCP server connected nothing else is needed. The CLI fallback requires:
 
 ```bash
 export MONOSCOPE_API_KEY=<your-api-key>
-export MONOSCOPE_PROJECT=<your-project-uuid>
+export MONOSCOPE_PROJECT=<project-name-or-uuid>
 ```
 
 The agent will remind you if these are missing. You can also set them permanently:
 
 ```bash
 monoscope config set api_key <your-api-key>
-monoscope config set project <your-project-uuid>
+monoscope config set project <project-name-or-uuid>
 ```
 
 ## Installing the CLI

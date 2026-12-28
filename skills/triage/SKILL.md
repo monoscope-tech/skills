@@ -8,9 +8,11 @@ allowed-tools: Bash
 
 Sweep open issues, noisy log patterns and misfiring monitors — acknowledging, archiving, muting or resolving as appropriate.
 
-**Prefer the Monoscope MCP server** (`https://api.monoscope.tech/api/v1/mcp`). Sign-in is OAuth: the user picks one project on the consent page and every call runs with their role in that project — viewers are read-only, so write tools fail for them. Clients may prefix the tool names, e.g. `mcp__monoscope__list_issues` in Claude Code. If no Monoscope MCP tools are available, use the CLI section below. The investigate skill covers searching and diagnosis; this one covers the disposition.
+**Prefer the Monoscope MCP server** (`https://api.monoscope.tech/api/v1/mcp`). Sign-in is OAuth: the user picks one project, or all of them, on the consent page and every call runs with their role in that project — viewers are read-only, so write tools fail for them. Clients may prefix the tool names, e.g. `mcp__monoscope__list_issues` in Claude Code. If no Monoscope MCP tools are available, use the CLI section below. The investigate skill covers searching and diagnosis; this one covers the disposition.
 
 **Changes need confirmation.** Listing and reading are free. Before any ack, archive, merge, mute, resolve, toggle or bulk action (MCP or CLI), act only on what the user asked for: list exactly which issues, patterns or monitors will change and how, and get the user's confirmation before calling it.
+
+**Several projects.** If the tools include `list_projects`, every other tool requires `project` (a name or id): pass the one the user means, and ask if it is unclear. If the project is not listed, it may belong to another of their accounts: call `add_account` only when they agree, and give them the url and code it returns. With the CLI, use `-p <name>`; `monoscope projects list` shows them all.
 
 ## With the MCP server
 
@@ -49,7 +51,7 @@ Before a bulk action, show the target ids with their titles and wait for the use
 
 ```bash
 export MONOSCOPE_API_KEY=<your-api-key>
-export MONOSCOPE_PROJECT=<your-project-uuid>
+export MONOSCOPE_PROJECT=<project-name-or-uuid>
 # Optional: target a self-hosted/dev server
 export MONOSCOPE_API_URL=http://localhost:8080
 ```

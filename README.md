@@ -60,7 +60,7 @@ For Claude Code use `~/.claude/skills/` instead. Run `git -C ~/.monoscope-skills
 
 ## MCP server
 
-The Claude Code, Cursor and Gemini CLI packages also register Monoscope's hosted MCP server, `https://api.monoscope.tech/api/v1/mcp`. The first tool call opens a browser to sign in to Monoscope and pick a project (OAuth); nothing else to configure. To add only the server: `claude mcp add --transport http monoscope https://api.monoscope.tech/api/v1/mcp`. See [the MCP docs](https://monoscopehq.com/docs/ai/mcp/).
+The Claude Code, Cursor and Gemini CLI packages also register Monoscope's hosted MCP server, `https://api.monoscope.tech/api/v1/mcp`. The first tool call opens a browser to sign in to Monoscope and pick one project or all of them (OAuth); nothing else to configure. To add only the server: `claude mcp add --transport http monoscope https://api.monoscope.tech/api/v1/mcp`. Projects under another Monoscope login can join the same connection: ask the agent to add an account. See [the MCP docs](https://monoscopehq.com/docs/ai/mcp/).
 
 The skills use the MCP tools when they are available and fall back to the CLI otherwise.
 
@@ -73,10 +73,11 @@ curl -fsSL https://monoscopehq.com/install.sh | sh
 monoscope auth login
 ```
 
-Set your default project (or pass `MONOSCOPE_PROJECT` per-session):
+Set your default project (or pass `-p` or `MONOSCOPE_PROJECT`). Run `auth login` once per account to use several; names pick the right login (CLI 0.6.35 or later):
 
 ```bash
-monoscope config set project <your-project-uuid>
+monoscope projects list
+monoscope projects use <project-name>
 ```
 
 ## Available Skills
@@ -145,7 +146,7 @@ Supports native Monoscope SDKs (with request/response capture, error reporting, 
 | Variable | Description |
 |---|---|
 | `MONOSCOPE_API_KEY` | API key — takes precedence over stored token |
-| `MONOSCOPE_PROJECT` | Default project UUID |
+| `MONOSCOPE_PROJECT` | Default project, by name or UUID |
 | `MONOSCOPE_API_URL` | API base URL (default: `https://api.monoscope.tech`). Point at `http://localhost:8080` to drive a self-hosted dev server from these skills. |
 | `MONOSCOPE_DEBUG` | Set to `1` to print every outgoing request URL+params to stderr — invaluable when an agent gets a 4xx and needs to inspect what it actually sent. Same as the global `--debug` flag. |
 | `MONOSCOPE_FORCE_COLOR` | Set to `1` to keep TTY-style (table) output even when stdout is piped. |
